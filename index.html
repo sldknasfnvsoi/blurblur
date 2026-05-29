@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Gradient Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #efefed;
+      --border: #aaa;
+      --text: #111;
+      --dim: #888;
+      --font: 'Courier New', monospace;
+    }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 12px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    /* Header */
+    .header {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      padding: 7px 12px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .hdr { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+
+    /* Canvas */
+    #canvas-wrap {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      background: #fff;
+      line-height: 0;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Panel */
+    .panel {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      border-top: none;
+      display: grid;
+      grid-template-columns: 160px 1fr 160px;
+    }
+    .col {
+      padding: 12px;
+      border-right: 1px solid var(--border);
+    }
+    .col:last-child { border-right: none; }
+    .col-label {
+      font-size: 10px; letter-spacing: 0.09em;
+      text-transform: uppercase; color: var(--dim);
+      margin-bottom: 10px;
+    }
+
+    /* Toggle row */
+    .tog {
+      display: flex;
+      margin-bottom: 8px;
+    }
+    .tog-btn {
+      flex: 1; padding: 5px 2px;
+      background: none; color: var(--dim);
+      border: 1px solid var(--border);
+      border-right: none;
+      font-family: var(--font); font-size: 10px;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      cursor: pointer;
+    }
+    .tog-btn:last-child { border-right: 1px solid var(--border); }
+    .tog-btn.on { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    /* Sliders */
+    .sliders { display: flex; flex-direction: column; gap: 12px; }
+    .sl { display: flex; flex-direction: column; gap: 4px; }
+    .sl-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
+    .sl-lbl b { color: var(--text); font-weight: normal; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%; height: 1px;
+      background: var(--border);
+      outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 9px; height: 9px;
+      background: var(--text);
+      border-radius: 0; cursor: pointer;
+    }
+
+    /* Color swatches */
+    .swatches {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .sw {
+      aspect-ratio: 1;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      position: relative;
+    }
+    .sw.on::after {
+      content: '+';
+      position: absolute;
+      inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: bold;
+      color: #fff;
+      mix-blend-mode: difference;
+      text-align: center;
+      line-height: 1;
+      padding-top: 2px;
+    }
+
+    /* Gradient editor */
+    .grad-editor {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      border-top: none;
+      padding: 10px 12px;
+      display: none; /* shown only in bars mode */
+    }
+    .grad-editor.visible { display: block; }
+    .grad-header {
+      font-size: 10px; letter-spacing: 0.09em;
+      text-transform: uppercase; color: var(--dim);
+      margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .grad-strip-wrap {
+      position: relative;
+      height: 20px;
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    #grad-strip { width: 100%; height: 100%; display: block; }
+    .grad-stops-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .grad-stop {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    .grad-stop-swatch {
+      width: 22px; height: 22px;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+    .grad-stop-swatch.active { outline: 2px solid var(--text); outline-offset: 1px; }
+    .grad-stop-pos {
+      font-size: 9px; color: var(--dim);
+    }
+    .grad-palette {
+      display: none;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 3px;
+      margin-top: 6px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .grad-palette.open { display: grid; }
+    .gp-sw {
+      aspect-ratio: 1;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    .gp-sw:hover { outline: 1px solid var(--text); }
+    .grad-add-btn, .grad-del-btn {
+      padding: 3px 7px;
+      background: none; color: var(--dim);
+      border: 1px solid var(--border);
+      font-family: var(--font); font-size: 10px;
+      cursor: pointer;
+    }
+    .grad-add-btn:hover, .grad-del-btn:hover { background: var(--text); color: var(--bg); }
+
+    /* Actions */
+    .actions {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      border-top: none;
+      display: flex;
+    }
+    .act {
+      flex: 1; padding: 9px 4px;
+      background: none; color: var(--dim);
+      border: none; border-right: 1px solid var(--border);
+      font-family: var(--font); font-size: 10px;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      cursor: pointer;
+    }
+    .act:last-child { border-right: none; }
+    .act:hover { background: var(--text); color: var(--bg); }
+    .act.strong { color: var(--text); }
+    .act:disabled { opacity: 0.35; pointer-events: none; }
+
+    /* Footer */
+    .footer {
+      width: min(860px, 100%);
+      border: 1px solid var(--border);
+      border-top: none;
+      padding: 5px 12px;
+      font-size: 10px; color: var(--dim);
+      display: flex; justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <span class="hdr">Gradient Generator</span>
+  <span class="hdr" id="hdr-info">—</span>
+</div>
+
+<div id="canvas-wrap">
+  <canvas id="c"></canvas>
+</div>
+
+<div class="panel">
+
+  <!-- Left: toggles -->
+  <div class="col">
+    <div class="col-label">Mode</div>
+    <div class="tog" id="tog-mode">
+      <button class="tog-btn on" data-v="bars">Bars</button>
+    </div>
+
+    <div id="tog-orientation-wrap">
+      <div class="col-label" style="margin-top:8px">Direction</div>
+      <div class="tog" id="tog-dir">
+        <button class="tog-btn on" data-v="vertical">Vert</button>
+        <button class="tog-btn" data-v="horizontal">Horiz</button>
+      </div>
+    </div>
+
+    <div class="col-label" style="margin-top:8px">Ratio</div>
+    <div class="tog" id="tog-aspect">
+      <button class="tog-btn on" data-v="1:1">1:1</button>
+      <button class="tog-btn" data-v="16:9">16:9</button>
+    </div>
+
+    <button class="act" id="btn-rand-left" style="width:100%;margin-top:8px;border:1px solid var(--border);">[ Randomize ]</button>
+  </div>
+
+  <!-- Middle: sliders -->
+  <div class="col">
+    <div class="col-label">Controls</div>
+    <div class="sliders">
+
+      <!-- Bars sliders -->
+      <div id="bars-sliders">
+        <div class="sliders">
+          <div class="sl">
+            <div class="sl-lbl">Bars</div>
+            <input type="number" id="r-bars" min="1" max="50" value="8"
+              style="-webkit-appearance:none;width:100%;height:22px;background:none;border:1px solid var(--border);border-radius:0;font-family:var(--font);font-size:12px;color:var(--text);padding:0 6px;outline:none;">
+          </div>
+        </div>
+      </div>
+
+      <!-- Grain toggle (shared) -->
+      <div style="margin-top:10px;">
+        <div class="col-label">Grain</div>
+        <div class="tog" id="tog-grain">
+          <button class="tog-btn on" data-v="on">On</button>
+          <button class="tog-btn" data-v="off">Off</button>
+        </div>
+      </div>
+
+
+    </div>
+  </div>
+
+  <!-- Right: colors -->
+  <div class="col">
+    <div class="col-label">Color</div>
+    <div class="swatches" id="swatches"></div>
+  </div>
+
+</div>
+
+<div class="grad-editor visible" id="grad-editor">
+  <div class="grad-header">
+    <span>Gradient Fill</span>
+    <span>
+      <button class="grad-add-btn" id="grad-add">+ Color</button>
+      <button class="grad-del-btn" id="grad-del">− Color</button>
+    </span>
+  </div>
+  <div class="grad-strip-wrap">
+    <canvas id="grad-strip" height="20"></canvas>
+  </div>
+  <div class="grad-stops-row" id="grad-stops-row"></div>
+  <div class="grad-palette" id="grad-palette"></div>
+
+  <!-- Gradient Fill settings row -->
+  <div style="display:flex; gap:16px; margin-top:10px; align-items:center; flex-wrap:wrap;">
+    <div class="sl" style="flex:1; min-width:100px;">
+      <div class="sl-lbl">Scale <b id="v-gscale">210</b>%</div>
+      <input type="range" id="r-gscale" min="50" max="300" value="210">
+    </div>
+    <div class="sl" style="flex:1; min-width:80px;">
+      <div class="sl-lbl">Angle <b id="v-gangle">90</b>°</div>
+      <input type="range" id="r-gangle" min="0" max="360" value="90">
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; padding-top:12px;">
+      <label style="display:flex;gap:4px;align-items:center;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);cursor:pointer;">
+        <input type="checkbox" id="cb-reverse" style="cursor:pointer;"> Reverse
+      </label>
+      <label style="display:flex;gap:4px;align-items:center;font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);cursor:pointer;">
+        <input type="checkbox" id="cb-dither" checked style="cursor:pointer;"> Dither
+      </label>
+    </div>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="act" id="btn-rand">[ Randomize ]</button>
+  <button class="act" id="btn-1080">↓ 1080</button>
+  <button class="act" id="btn-2048">↓ 2048</button>
+  <button class="act strong" id="btn-6048">↓ 6048</button>
+</div>
+
+<div class="footer">
+  <span id="ft-seed">seed —</span>
+  <span id="ft-size">—</span>
+</div>
+
+<script>
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function rs() { return Math.random() * 9999999 | 0; }
+
+function prng(seed) {
+  return function() {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function hex2rgb(h) {
+  return [parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)];
+}
+
+// ── Palette ──────────────────────────────────────────────────────────────────
+const PALETTE = [
+  '#FFFFFF','#FF3D00','#0C0C0C','#F5F5F5',
+  '#B7B7B6','#504F4E','#212121','#CBDEE7',
+  '#78A9C2','#2E5E75','#173544','#011B28'
+];
+
+// ── State ────────────────────────────────────────────────────────────────────
+const S = {
+  mode: 'bars',
+  dir: 'vertical',
+  aspect: '1:1',
+  color: '#2E5E75',
+  seed: rs(),
+  // bars
+  bars: 8, blur: 100, edge: 150, grain: 'on', barPositions: null,
+  // gradient stops: [{pos: 0..1, color: hex}, ...]  pos=0 → bottom of bar, pos=1 → top
+  gradStops: [
+    { pos: 0,    color: '#0C0C0C' },
+    { pos: 0.45, color: '#FF3D00' },
+    { pos: 0.65, color: '#FFE8D5' },
+    { pos: 0.85, color: '#FF3D00' },
+    { pos: 1,    color: '#0C0C0C' },
+  ],
+  gscale: 210,
+  gangle: 90,
+  greverse: false,
+  gdither: true,
+};
+
+// ── Canvas ───────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const wrap = document.getElementById('canvas-wrap');
+const PV = 600; // preview base
+
+function syncAspect() {
+  const is169 = S.aspect === '16:9';
+  const pw = PV, ph = is169 ? Math.round(PV * 9/16) : PV;
+  canvas.width = pw; canvas.height = ph;
+  wrap.style.aspectRatio = is169 ? '16/9' : '1/1';
+  document.getElementById('ft-size').textContent = `preview ${pw}×${ph}`;
+}
+
+
+
+
+function blit(dst, src, w, h) {
+  // Setting width clears. Instead draw via source-over at full alpha after clearing manually.
+  const dx = dst.getContext('2d');
+  dx.clearRect(0, 0, w, h);
+  dx.drawImage(src, 0, 0);
+}
+
+// ── Film grain ────────────────────────────────────────────────────────────────
+// Gaussian per-pixel noise, monochromatic. Amount = std dev in pixel units (0-255).
+// New random pattern each render (realistic film behavior).
+// Exposure: multiplies each pixel value. >1 = brighter, <1 = darker.
+function applyExposure(tc, w, h, factor) {
+  if (factor === 1) return;
+  const tx = tc.getContext('2d');
+  const id = tx.getImageData(0, 0, w, h);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    d[i]   = Math.min(255, d[i]   * factor) | 0;
+    d[i+1] = Math.min(255, d[i+1] * factor) | 0;
+    d[i+2] = Math.min(255, d[i+2] * factor) | 0;
+  }
+  tx.putImageData(id, 0, 0);
+}
+
+function applyGrain(tc, w, h, amount) {
+  if (amount <= 0) return;
+  const tx = tc.getContext('2d');
+  const id = tx.getImageData(0, 0, w, h);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    // Luminance of this pixel: 0 (black) → 1 (white)
+    const lum = (0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]) / 255;
+    // Grain scales with luminance — invisible in shadows, full strength in highlights
+    const scaledAmount = amount * lum;
+    if (scaledAmount < 0.5) continue;
+    // Box-Muller gaussian
+    const u1 = Math.random() + 1e-10, u2 = Math.random();
+    const n = (Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2) * scaledAmount) | 0;
+    d[i]   = Math.max(0, Math.min(255, d[i]   + n));
+    d[i+1] = Math.max(0, Math.min(255, d[i+1] + n));
+    d[i+2] = Math.max(0, Math.min(255, d[i+2] + n));
+  }
+  tx.putImageData(id, 0, 0);
+}
+
+// ── Motion blur ───────────────────────────────────────────────────────────────
+function motionBlur(srcCanvas, W, H, angleDeg, distancePx, steps) {
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H;
+  const ox = out.getContext('2d');
+  const rad = angleDeg * Math.PI / 180;
+  const ddx = Math.cos(rad) * distancePx;
+  const ddy = Math.sin(rad) * distancePx;
+  ox.globalAlpha = 1 / steps;
+  for (let i = 0; i < steps; i++) {
+    const t = (i / (steps - 1)) - 0.5;
+    ox.drawImage(srcCanvas, ddx * t, ddy * t);
+  }
+  ox.globalAlpha = 1;
+  return out;
+}
+
+// ── Draw: BARS ───────────────────────────────────────────────────────────────
+// PSD blur stack: Motion Blur (90°, 500px) + Gaussian Blur (75px), both at 6048px native.
+function drawBars(tc, w, h) {
+  tc.width = w; tc.height = h;
+  const tx = tc.getContext('2d');
+  const rng = prng(S.seed);
+  const isH = S.dir === 'horizontal';
+
+  // Work in rotated space so "vertical bars" logic works for both orientations
+  const W = isH ? h : w;
+  const H = isH ? w : h;
+
+  // Scale PSD blur values to current canvas size (PSD native = 6048px)
+  const NATIVE = 6048;
+  const nativeScale = W / NATIVE;
+  // Motion blur: 500px at 6048 → scaled. User slider adjusts the multiplier (default=1).
+  const motionDist = 500 * nativeScale * (S.blur / 60);   // vertical motion blur
+  const edgeBlurPx = Math.max(0, S.edge * nativeScale); // gaussian edge blur
+  const MSTEPS = 48; // motion blur quality (more = smoother but slower)
+
+  tx.fillStyle = '#000';
+  tx.fillRect(0, 0, w, h);
+
+  // ── Step 1: draw source columns ──
+  // Each bar is a vertical rectangle. The gradient center is shifted per bar
+  // (variation) so bars fade at different depths — matching the PSD smart object.
+  const srcC = document.createElement('canvas');
+  srcC.width = W; srcC.height = H;
+  const sx = srcC.getContext('2d');
+
+  const variation = 0.5 + prng(S.seed + 1)() * 0.5; // 0.5–1.0, randomized per seed
+
+  let stops = [...S.gradStops].sort((a, b) => a.pos - b.pos);
+  if (S.greverse) stops = stops.map(s => ({ pos: 1 - s.pos, color: s.color })).reverse();
+
+  const gradScale = S.gscale / 100;
+
+  // Use explicit barPositions if set (from click), otherwise evenly distribute
+  const colW = W / S.bars;
+  const barXs = S.barPositions && S.barPositions.length
+    ? S.barPositions.map(p => p * W)
+    : Array.from({ length: S.bars }, (_, i) => i * colW);
+  const bWidth = colW; // each bar's fill width
+
+  barXs.forEach(x => {
+    const cx = x + bWidth / 2;
+    const yShift = (rng() - 0.5) * H * variation * 0.7;
+    const gradCenter = H / 2 + yShift;
+    const halfLen = (H * gradScale) / 2;
+    const gy0 = gradCenter - halfLen;
+    const gy1 = gradCenter + halfLen;
+
+    const g = sx.createLinearGradient(cx, gy0, cx, gy1);
+    stops.forEach(({ pos, color }) => {
+      const jitter = S.gdither ? (rng() - 0.5) * 0.008 : 0;
+      g.addColorStop(Math.max(0, Math.min(1, pos + jitter)), color);
+    });
+    sx.fillStyle = g;
+    sx.fillRect(x, 0, bWidth + 1, H);
+  });
+
+  // ── Steps 2 & 3: Motion blur + Gaussian blur, both edge-extended ──
+  // Both blurs create vignette by sampling outside canvas bounds → partial coverage → darkening.
+  // Fix: extend the source canvas with clamped edge colors so the blur always samples real pixels.
+  const extPx = Math.ceil(motionDist + edgeBlurPx * 3 + 4);
+
+  // Build an extended canvas: pad all sides with the nearest edge pixel row/column
+  const EW = W + extPx * 2, EH = H + extPx * 2;
+  const extC = document.createElement('canvas');
+  extC.width = EW; extC.height = EH;
+  const ex = extC.getContext('2d');
+  // Draw actual source in the center
+  ex.drawImage(srcC, extPx, extPx);
+  // Extend top: stretch the top row of srcC upward
+  ex.drawImage(srcC, 0, 0, W, 1,  extPx, 0,     W, extPx);
+  // Extend bottom
+  ex.drawImage(srcC, 0, H-1, W, 1, extPx, extPx+H, W, extPx);
+  // Extend left
+  ex.drawImage(srcC, 0, 0, 1, H,  0,     extPx,   extPx, H);
+  // Extend right
+  ex.drawImage(srcC, W-1, 0, 1, H, extPx+W, extPx, extPx, H);
+  // Corners
+  ex.drawImage(srcC, 0,   0,   1, 1, 0,       0,       extPx, extPx);
+  ex.drawImage(srcC, W-1, 0,   1, 1, extPx+W, 0,       extPx, extPx);
+  ex.drawImage(srcC, 0,   H-1, 1, 1, 0,       extPx+H, extPx, extPx);
+  ex.drawImage(srcC, W-1, H-1, 1, 1, extPx+W, extPx+H, extPx, extPx);
+
+  // Motion blur 1: vertical (90°) — creates the bar streaks
+  const mbExt = motionBlur(extC, EW, EH, 90, motionDist, MSTEPS);
+
+  // Edge blur: Gaussian softens bar boundaries cleanly
+  const gbExt = document.createElement('canvas');
+  gbExt.width = EW; gbExt.height = EH;
+  const gbx = gbExt.getContext('2d');
+  if (edgeBlurPx > 0.5) {
+    gbx.filter = `blur(${edgeBlurPx}px)`;
+    gbx.drawImage(mbExt, 0, 0);
+    gbx.filter = 'none';
+  } else {
+    gbx.drawImage(mbExt, 0, 0);
+  }
+
+  // Crop center back to original W×H
+  const afterGauss = document.createElement('canvas');
+  afterGauss.width = W; afterGauss.height = H;
+  const agx = afterGauss.getContext('2d');
+  agx.drawImage(gbExt, extPx, extPx, W, H, 0, 0, W, H);
+
+  // ── Step 4: Draw to tc (rotate if horizontal) ──
+  if (isH) {
+    tx.save();
+    tx.translate(w, 0);
+    tx.rotate(Math.PI / 2);
+    tx.drawImage(afterGauss, 0, 0);
+    tx.restore();
+  } else {
+    tx.drawImage(afterGauss, 0, 0);
+  }
+
+  // PSD adjustment layers (psSaturate, psLevels) removed — they killed vibrancy.
+  // Colors come directly from gradient stops.
+  applyExposure(tc, w, h, 1.5);
+  if (S.grain === 'on') applyGrain(tc, w, h, 4);
+}
+
+// ── PSD adjustment layer helpers ──────────────────────────────────────────────
+
+// Gradient Map applied in Color blend mode.
+// colors: array of hex values evenly distributed 0→1.
+function psGradientMapColor(tc, w, h, colors) {
+  // Build lookup table: for each luminance 0-255, get the gradient color
+  const lut = buildGradientLUT(colors, false);
+  // Create a gradient-mapped version of tc
+  const tmp = document.createElement('canvas');
+  tmp.width = w; tmp.height = h;
+  const ttx = tmp.getContext('2d');
+  const src = tc.getContext('2d').getImageData(0, 0, w, h);
+  const id = ttx.createImageData(w, h);
+  const s = src.data, d = id.data;
+  for (let i = 0; i < s.length; i += 4) {
+    const lum = (0.299*s[i] + 0.587*s[i+1] + 0.114*s[i+2]) | 0;
+    d[i]   = lut[lum * 3];
+    d[i+1] = lut[lum * 3 + 1];
+    d[i+2] = lut[lum * 3 + 2];
+    d[i+3] = 255;
+  }
+  ttx.putImageData(id, 0, 0);
+  // Composite with Color blend onto tc
+  const tx = tc.getContext('2d');
+  tx.globalCompositeOperation = 'color';
+  tx.drawImage(tmp, 0, 0);
+  tx.globalCompositeOperation = 'source-over';
+}
+
+// Gradient Map applied in Normal blend (replaces pixels directly).
+// colors: array of hex values evenly distributed 0→1.
+// reverse: if true, flips the gradient direction.
+function psGradientMapNormal(tc, w, h, colors, reverse) {
+  const lut = buildGradientLUT(colors, reverse);
+  const tx = tc.getContext('2d');
+  const id = tx.getImageData(0, 0, w, h);
+  const d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const lum = (0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2]) | 0;
+    d[i]   = lut[lum * 3];
+    d[i+1] = lut[lum * 3 + 1];
+    d[i+2] = lut[lum * 3 + 2];
+  }
+  tx.putImageData(id, 0, 0);
+}
+
+// Build a 256-entry RGB lookup table from an array of hex color stops.
+function buildGradientLUT(colors, reverse) {
+  const stops = colors.map((c, i) => ({
+    pos: i / (colors.length - 1),
+    rgb: hex2rgb(c),
+  }));
+  if (reverse) stops.forEach(s => s.pos = 1 - s.pos), stops.reverse();
+  const lut = new Uint8Array(256 * 3);
+  for (let v = 0; v < 256; v++) {
+    const t = v / 255;
+    // Find surrounding stops
+    let s0 = stops[0], s1 = stops[stops.length - 1];
+    for (let j = 0; j < stops.length - 1; j++) {
+      if (t >= stops[j].pos && t <= stops[j+1].pos) { s0 = stops[j]; s1 = stops[j+1]; break; }
+    }
+    const range = s1.pos - s0.pos || 1;
+    const f = Math.max(0, Math.min(1, (t - s0.pos) / range));
+    lut[v*3]   = (s0.rgb[0] + (s1.rgb[0] - s0.rgb[0]) * f) | 0;
+    lut[v*3+1] = (s0.rgb[1] + (s1.rgb[1] - s0.rgb[1]) * f) | 0;
+    lut[v*3+2] = (s0.rgb[2] + (s1.rgb[2] - s0.rgb[2]) * f) | 0;
+  }
+  return lut;
+}
+
+// Hue/Sat — Saturation only. factor=0.75 → saturation × 0.75.
+function psSaturate(tc, w, h, pct) {
+  const tmp = document.createElement('canvas');
+  tmp.width = w; tmp.height = h;
+  const ttx = tmp.getContext('2d');
+  ttx.filter = `saturate(${pct}%)`;
+  ttx.drawImage(tc, 0, 0);
+  ttx.filter = 'none';
+  blit(tc, tmp, w, h);
+}
+
+// Levels: input remapping + output compression.
+// inBlack/inWhite: input range. gamma: midtone (1.0 = linear).
+// outBlack/outWhite: output range.
+function psLevels(tc, w, h, inBlack, inWhite, gamma, outBlack, outWhite) {
+  const tx = tc.getContext('2d');
+  const id = tx.getImageData(0, 0, w, h);
+  const d = id.data;
+  const inRange = inWhite - inBlack;
+  const outRange = outWhite - outBlack;
+  for (let i = 0; i < d.length; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      let v = (d[i+c] - inBlack) / inRange;       // normalize input
+      v = Math.max(0, Math.min(1, v));
+      if (gamma !== 1.0) v = Math.pow(v, 1 / gamma); // gamma correction
+      d[i+c] = (outBlack + v * outRange + 0.5) | 0;  // map to output
+    }
+  }
+  tx.putImageData(id, 0, 0);
+}
+
+// ── Draw: WAVES ──────────────────────────────────────────────────────────────
+// White bg. Each ribbon is a sine-path shape filled with color→transparent gradient.
+// All ribbons drawn onto one source canvas, then padded+blurred (same as bars).
+function drawWaves(tc, w, h) {
+  tc.width = w; tc.height = h;
+  const tx = tc.getContext('2d');
+  const rng = prng(S.seed);
+
+  // Fill white FIRST — this must be visible before anything else
+  tx.fillStyle = '#ffffff';
+  tx.fillRect(0, 0, w, h);
+
+  const nWaves = S.bars;
+  const variation = 0.5 + prng(S.seed + 1)() * 0.5; // 0.5–1.0, randomized per seed
+  const blurPx = Math.max(4, 22 * (w / 600) * (S.blur / 60));
+  const STEPS = 80;
+
+  // Use S.color directly (the swatch the user picked)
+  const [cr, cg, cb] = hex2rgb(S.color);
+
+  for (let i = 0; i < nWaves; i++) {
+    const yc    = h * (0.15 + (i / nWaves) * 0.7 + (rng()-0.5) * variation * 0.4);
+    const amp   = h * (0.04 + rng() * variation * 0.28);
+    const freq  = 0.4 + rng() * 1.6;
+    const phase = rng() * Math.PI * 2;
+    const hw    = h * (0.08 + rng() * 0.18);
+    const alpha = 0.7 + rng() * 0.3;
+
+    // Draw one ribbon on its own canvas, then gaussian-blur it onto tc
+    const rC = document.createElement('canvas');
+    rC.width = w; rC.height = h;
+    const rx = rC.getContext('2d');
+
+    // White background on ribbon canvas so blur bleeds into white, not black
+    rx.fillStyle = '#ffffff';
+    rx.fillRect(0, 0, w, h);
+
+    rx.beginPath();
+    for (let s = 0; s <= STEPS; s++) {
+      const x = (s / STEPS) * w;
+      const cy = yc + amp * Math.sin(x / w * Math.PI * 2 * freq + phase);
+      s === 0 ? rx.moveTo(x, cy - hw) : rx.lineTo(x, cy - hw);
+    }
+    for (let s = STEPS; s >= 0; s--) {
+      const x = (s / STEPS) * w;
+      const cy = yc + amp * Math.sin(x / w * Math.PI * 2 * freq + phase);
+      rx.lineTo(x, cy + hw);
+    }
+    rx.closePath();
+
+    const grad = rx.createLinearGradient(0, yc - hw, 0, yc + hw);
+    grad.addColorStop(0,    `rgba(${cr},${cg},${cb},0)`);
+    grad.addColorStop(0.25, `rgba(${cr},${cg},${cb},${alpha * 0.5})`);
+    grad.addColorStop(0.5,  `rgba(${cr},${cg},${cb},${alpha})`);
+    grad.addColorStop(0.75, `rgba(${cr},${cg},${cb},${alpha * 0.5})`);
+    grad.addColorStop(1,    `rgba(${cr},${cg},${cb},0)`);
+    rx.fillStyle = grad;
+    rx.fill();
+
+    // Blur rC then composite onto tc using multiply blend
+    // (white*white=white, color*white=color — keeps bg clean)
+    const bC = document.createElement('canvas');
+    bC.width = w; bC.height = h;
+    const bx = bC.getContext('2d');
+    bx.filter = `blur(${blurPx}px)`;
+    bx.drawImage(rC, 0, 0);
+    bx.filter = 'none';
+
+    tx.globalCompositeOperation = 'multiply';
+    tx.drawImage(bC, 0, 0);
+    tx.globalCompositeOperation = 'source-over';
+  }
+
+  applyExposure(tc, w, h, 1.5);
+  if (S.grain === 'on') applyGrain(tc, w, h, 4);
+}
+
+// ── Draw: FLOWY ──────────────────────────────────────────────────────────────
+// Recreates the PSD: teal bg + wide flowing S-curve ribbon (white, warm-tinted) + heavy grain
+function drawFlowy(tc, w, h) {
+  tc.width = w; tc.height = h;
+  const tx = tc.getContext('2d');
+  const rng = prng(S.seed);
+
+  // 1. Background = chosen color
+  tx.fillStyle = S.color;
+  tx.fillRect(0, 0, w, h);
+
+  // 2. Build ribbon on offscreen canvas
+  const rc = document.createElement('canvas');
+  rc.width = w; rc.height = h;
+  const rx = rc.getContext('2d');
+
+  // Ribbon spine: S-curve bezier from left to right
+  // Control points vary with seed + curve param
+  const curveAmt = S.fc / 100; // 0..1
+
+  // Start/end points (left & right edges, mid-height with variation)
+  const startY = h * (0.4 + (rng() - 0.5) * 0.3 * curveAmt);
+  const endY   = h * (0.4 + (rng() - 0.5) * 0.3 * curveAmt);
+
+  // Control points create the S-curve
+  const cp1x = w * 0.25;
+  const cp1y = h * (0.5 + (rng() * 2 - 1) * 0.45 * curveAmt);
+  const cp2x = w * 0.75;
+  const cp2y = h * (0.5 + (rng() * 2 - 1) * 0.45 * curveAmt);
+
+  // Half-width of ribbon at canvas scale
+  const halfW = h * (S.fw / 100) * 0.55;
+
+  // Sample spine points
+  const STEPS = 80;
+  const spine = [];
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS;
+    const u = 1 - t;
+    spine.push({
+      x: u*u*u*0 + 3*u*u*t*cp1x + 3*u*t*t*cp2x + t*t*t*w,
+      y: u*u*u*startY + 3*u*u*t*cp1y + 3*u*t*t*cp2y + t*t*t*endY,
+    });
+  }
+
+  // Compute tangent normals
+  const normals = spine.map((p, i) => {
+    const a = spine[Math.max(0, i-1)];
+    const b = spine[Math.min(STEPS, i+1)];
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    return { nx: -dy/len, ny: dx/len };
+  });
+
+  // Draw ribbon as filled path with gradient fill
+  // We draw multiple passes for soft falloff (replicates the PSD's stacked smart objects)
+  const passes = [
+    { expand: 1.0, alpha: 0.95, warm: 1.0 },   // Main shape (85% opacity)
+    { expand: 1.3, alpha: 0.65, warm: 0.8 },   // Support shape 2
+    { expand: 0.6, alpha: 0.75, warm: 0.9 },   // Support shape 3
+    { expand: 1.6, alpha: 0.35, warm: 0.5 },   // Support shape 2 copy
+  ];
+
+  passes.forEach(({ expand, alpha, warm }) => {
+    const hw = halfW * expand;
+
+    rx.beginPath();
+    // top edge
+    for (let i = 0; i <= STEPS; i++) {
+      const px = spine[i].x + normals[i].nx * hw;
+      const py = spine[i].y + normals[i].ny * hw;
+      i === 0 ? rx.moveTo(px, py) : rx.lineTo(px, py);
+    }
+    // bottom edge (reversed)
+    for (let i = STEPS; i >= 0; i--) {
+      rx.lineTo(spine[i].x - normals[i].nx * hw, spine[i].y - normals[i].ny * hw);
+    }
+    rx.closePath();
+
+    // Gradient across ribbon (perpendicular to spine, at midpoint)
+    const mid = spine[STEPS/2 | 0];
+    const n = normals[STEPS/2 | 0];
+    const gx1 = mid.x + n.nx * hw, gy1 = mid.y + n.ny * hw;
+    const gx2 = mid.x - n.nx * hw, gy2 = mid.y - n.ny * hw;
+    const g = rx.createLinearGradient(gx1, gy1, gx2, gy2);
+
+    const wr = Math.round(255 * warm);
+    const wg = Math.round((200 + 55 * warm) * warm);
+    const wb = Math.round(160 * warm);
+
+    g.addColorStop(0,   `rgba(0,0,0,0)`);
+    g.addColorStop(0.2, `rgba(${wr},${wg},${wb},${alpha * 0.4})`);
+    g.addColorStop(0.5, `rgba(255,245,235,${alpha})`);
+    g.addColorStop(0.8, `rgba(${wr},${wg},${wb},${alpha * 0.4})`);
+    g.addColorStop(1,   `rgba(0,0,0,0)`);
+
+    rx.fillStyle = g;
+    rx.fill();
+  });
+
+  // 3. Blur the ribbon
+  const blurPx = S.fb * (w / PV);
+  const bl = document.createElement('canvas');
+  bl.width = w; bl.height = h;
+  const blx = bl.getContext('2d');
+  blx.filter = `blur(${blurPx}px)`;
+  blx.drawImage(rc, 0, 0);
+  blx.filter = 'none';
+
+  // 4. Composite ribbon onto background (screen lifts brightness like PS)
+  tx.globalCompositeOperation = 'screen';
+  tx.globalAlpha = 0.92;
+  tx.drawImage(bl, 0, 0);
+  tx.globalAlpha = 1;
+  tx.globalCompositeOperation = 'source-over';
+  if (S.grain === 'on') applyExposure(tc, w, h, 1.5);
+  if (S.grain === 'on') applyGrain(tc, w, h, 4);
+}
+
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render() {
+  if (S.mode === 'bars') drawBars(canvas, canvas.width, canvas.height);
+  else if (S.mode === 'waves') drawWaves(canvas, canvas.width, canvas.height);
+  document.getElementById('ft-seed').textContent = `seed ${S.seed}`;
+  document.getElementById('hdr-info').textContent = `${S.mode} · ${S.aspect} · ${S.color}`;
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+function exportPNG(size) {
+  const btn = event.currentTarget;
+  const orig = btn.textContent;
+  btn.textContent = '...'; btn.disabled = true;
+  setTimeout(() => {
+    const is169 = S.aspect === '16:9';
+    const ow = size, oh = is169 ? Math.round(size * 9/16) : size;
+    const oc = document.createElement('canvas');
+    if (S.mode === 'bars') drawBars(oc, ow, oh);
+    else if (S.mode === 'waves') drawWaves(oc, ow, oh);
+    oc.toBlob(blob => {
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: `gradient-${S.mode}-${S.seed}-${ow}x${oh}.png`
+      });
+      a.click();
+      URL.revokeObjectURL(a.href);
+      btn.textContent = orig; btn.disabled = false;
+    }, 'image/png');
+  }, 50);
+}
+
+// ── Swatches ─────────────────────────────────────────────────────────────────
+const swatchEl = document.getElementById('swatches');
+PALETTE.forEach(hex => {
+  const sw = document.createElement('div');
+  sw.className = 'sw' + (hex === S.color ? ' on' : '');
+  sw.style.background = hex;
+  sw.title = hex;
+  sw.addEventListener('click', () => {
+    document.querySelectorAll('.sw').forEach(s => s.classList.remove('on'));
+    sw.classList.add('on');
+    S.color = hex;
+    // In bars mode: sync the midpoint gradient stop to the chosen color
+    if (S.mode === 'bars') {
+      // Find the middle stop (closest to pos 0.5) and update it
+      const sorted = [...S.gradStops].sort((a, b) => Math.abs(a.pos - 0.5) - Math.abs(b.pos - 0.5));
+      sorted[0].color = hex;
+      renderGradEditor();
+    }
+    render();
+  });
+  swatchEl.appendChild(sw);
+});
+
+// ── Sliders ───────────────────────────────────────────────────────────────────
+function bindSl(id, prop, vid) {
+  const el = document.getElementById(id);
+  el.value = S[prop];
+  document.getElementById(vid).textContent = el.value;
+  el.addEventListener('input', () => {
+    S[prop] = +el.value;
+    document.getElementById(vid).textContent = el.value;
+    render();
+  });
+}
+// Bars: number input
+(function() {
+  const el = document.getElementById('r-bars');
+  el.value = S.bars;
+  el.addEventListener('change', () => {
+    const v = Math.max(1, Math.min(50, parseInt(el.value) || 1));
+    el.value = v;
+    S.bars = v;
+    S.barPositions = null;
+    render();
+  });
+  el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+})();
+
+// ── Toggles ───────────────────────────────────────────────────────────────────
+function bindToggle(groupId, key, onChange) {
+  document.getElementById(groupId).addEventListener('click', e => {
+    const btn = e.target.closest('.tog-btn');
+    if (!btn) return;
+    document.querySelectorAll(`#${groupId} .tog-btn`).forEach(b => b.classList.remove('on'));
+    btn.classList.add('on');
+    S[key] = btn.dataset.v;
+    if (onChange) onChange(S[key]);
+    render();
+  });
+}
+
+bindToggle('tog-mode', 'mode', v => {
+  document.getElementById('bars-sliders').style.display = v === 'bars' ? '' : 'none';
+  document.getElementById('tog-orientation-wrap').style.display = v === 'bars' ? '' : 'none';
+  // waves reuses bars slider (Bars=wave count, Blur, Variation)
+  syncGradEditor();
+});
+
+bindToggle('tog-dir', 'dir');
+bindToggle('tog-grain', 'grain');
+
+bindToggle('tog-aspect', 'aspect', () => {
+  syncAspect();
+});
+
+// ── Actions ───────────────────────────────────────────────────────────────────
+function doRandomize() { S.seed = rs(); S.barPositions = null; render(); }
+document.getElementById('btn-rand').addEventListener('click', doRandomize);
+document.getElementById('btn-rand-left').addEventListener('click', doRandomize);
+
+// ── Canvas click: add a bar at clicked position ────────────────────────────
+canvas.style.cursor = 'crosshair';
+canvas.addEventListener('click', e => {
+  if (S.mode !== 'bars') return;
+  const rect = canvas.getBoundingClientRect();
+  const xFrac = (e.clientX - rect.left) / rect.width; // 0–1
+  if (!S.barPositions) {
+    // Initialize from current uniform positions
+    S.barPositions = Array.from({ length: S.bars }, (_, i) => (i + 0.5) / S.bars);
+  }
+  S.barPositions.push(Math.max(0, Math.min(1, xFrac)));
+  render();
+});
+
+// Double-click canvas: reset positions
+canvas.addEventListener('dblclick', e => {
+  if (S.mode !== 'bars') return;
+  S.barPositions = null;
+  render();
+});
+document.getElementById('btn-1080').addEventListener('click', exportPNG.bind(null, 1080));
+document.getElementById('btn-2048').addEventListener('click', exportPNG.bind(null, 2048));
+document.getElementById('btn-6048').addEventListener('click', exportPNG.bind(null, 6048));
+
+// ── Gradient editor ──────────────────────────────────────────────────────────
+let activeStopIdx = null;
+
+function gradientCss() {
+  const sorted = [...S.gradStops].sort((a, b) => a.pos - b.pos);
+  // pos=0 bottom, pos=1 top → CSS left→right maps pos 0..1
+  const stops = sorted.map(s => `${s.color} ${(s.pos * 100).toFixed(0)}%`).join(', ');
+  return `linear-gradient(to right, ${stops})`;
+}
+
+function renderGradientStrip() {
+  const strip = document.getElementById('grad-strip');
+  const w = strip.offsetWidth || 300;
+  strip.width = w; strip.height = 20;
+  const sx = strip.getContext('2d');
+  const sorted = [...S.gradStops].sort((a, b) => a.pos - b.pos);
+  const g = sx.createLinearGradient(0, 0, w, 0);
+  sorted.forEach(({ pos, color }) => g.addColorStop(pos, color));
+  sx.fillStyle = g;
+  sx.fillRect(0, 0, w, 20);
+}
+
+function renderStopSwatches() {
+  const row = document.getElementById('grad-stops-row');
+  row.innerHTML = '';
+  S.gradStops.forEach((stop, i) => {
+    const div = document.createElement('div');
+    div.className = 'grad-stop';
+    const swatch = document.createElement('div');
+    swatch.className = 'grad-stop-swatch' + (activeStopIdx === i ? ' active' : '');
+    swatch.style.background = stop.color;
+    swatch.addEventListener('click', () => {
+      activeStopIdx = activeStopIdx === i ? null : i;
+      renderStopSwatches();
+      document.getElementById('grad-palette').classList.toggle('open', activeStopIdx !== null);
+    });
+    const posLabel = document.createElement('div');
+    posLabel.className = 'grad-stop-pos';
+    posLabel.textContent = Math.round(stop.pos * 100) + '%';
+    div.appendChild(swatch);
+    div.appendChild(posLabel);
+    row.appendChild(div);
+  });
+}
+
+function renderGradEditor() {
+  renderGradientStrip();
+  renderStopSwatches();
+}
+
+// Build palette in the grad editor
+const gradPalette = document.getElementById('grad-palette');
+PALETTE.forEach(hex => {
+  const sw = document.createElement('div');
+  sw.className = 'gp-sw';
+  sw.style.background = hex;
+  sw.title = hex;
+  sw.addEventListener('click', () => {
+    if (activeStopIdx === null) return;
+    S.gradStops[activeStopIdx].color = hex;
+    activeStopIdx = null;
+    gradPalette.classList.remove('open');
+    renderGradEditor();
+    render();
+  });
+  gradPalette.appendChild(sw);
+});
+
+document.getElementById('grad-add').addEventListener('click', () => {
+  const sorted = [...S.gradStops].sort((a, b) => a.pos - b.pos);
+  let maxGap = 0, insertPos = 0.5;
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const gap = sorted[i+1].pos - sorted[i].pos;
+    if (gap > maxGap) { maxGap = gap; insertPos = (sorted[i].pos + sorted[i+1].pos) / 2; }
+  }
+  // Always pick a palette color — cycle through unused ones, then repeat
+  const usedColors = new Set(S.gradStops.map(s => s.color));
+  const unused = PALETTE.filter(c => !usedColors.has(c));
+  const insertColor = unused.length ? unused[0] : PALETTE[S.gradStops.length % PALETTE.length];
+  S.gradStops.push({ pos: insertPos, color: insertColor });
+  renderGradEditor(); render();
+});
+
+document.getElementById('grad-del').addEventListener('click', () => {
+  if (S.gradStops.length <= 2) return;
+  const idx = activeStopIdx !== null ? activeStopIdx : S.gradStops.length - 1;
+  S.gradStops.splice(idx, 1);
+  activeStopIdx = null;
+  gradPalette.classList.remove('open');
+  renderGradEditor(); render();
+});
+
+// Show/hide grad editor based on mode
+function syncGradEditor() {
+  document.getElementById('grad-editor').classList.toggle('visible', S.mode === 'bars');
+}
+
+// ── Gradient Fill controls ────────────────────────────────────────────────────
+function bindGradSl(id, prop, vid) {
+  const el = document.getElementById(id);
+  el.value = S[prop];
+  document.getElementById(vid).textContent = el.value;
+  el.addEventListener('input', () => {
+    S[prop] = +el.value;
+    document.getElementById(vid).textContent = el.value;
+    renderGradientStrip();
+    render();
+  });
+}
+bindGradSl('r-gscale', 'gscale', 'v-gscale');
+bindGradSl('r-gangle', 'gangle', 'v-gangle');
+
+document.getElementById('cb-reverse').checked = S.greverse;
+document.getElementById('cb-reverse').addEventListener('change', e => { S.greverse = e.target.checked; render(); });
+document.getElementById('cb-dither').checked = S.gdither;
+document.getElementById('cb-dither').addEventListener('change', e => { S.gdither = e.target.checked; render(); });
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+// ── Auto-randomize on every load ──────────────────────────────────────────────
+S.seed = rs(); // new seed each visit
+// Pick a random mid-stop color from the darker half of the palette
+(function() {
+  const pickable = PALETTE.filter(c => {
+    const [r,g,b] = hex2rgb(c);
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    return lum > 10 && lum < 220; // skip pure black and near-white
+  });
+  const col = pickable[Math.floor(Math.random() * pickable.length)];
+  S.color = col;
+  // Update the mid gradient stop to match
+  const mid = [...S.gradStops].sort((a,b) => Math.abs(a.pos-0.5)-Math.abs(b.pos-0.5))[0];
+  mid.color = col;
+  // Reflect in swatches
+  document.querySelectorAll('.sw').forEach(s => s.classList.remove('on'));
+  const match = document.querySelector(`.sw[title="${col}"]`);
+  if (match) match.classList.add('on');
+})();
+
+syncAspect();
+syncGradEditor();
+renderGradEditor();
+render();
+</script>
+</body>
+</html>
